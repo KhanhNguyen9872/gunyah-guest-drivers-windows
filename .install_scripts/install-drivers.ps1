@@ -12,7 +12,7 @@ if (Test-Path $cer) {
 }
 
 # NetKVM LAST: on a protected VM, touching a live NIC can bugcheck; do the others first.
-$order = @('rdmapool','pvmpower','viostor','vioscsi','vioinput','viosnd','viofs','pvpanic','droidvm-null','NetKVM')
+$order = @('rdmapool','pvmpower','viostor','vioscsi','vioinput','viosnd','viofs','pvpanic','droidvm-null','droidvm-thermal','NetKVM')
 
 function Get-Pkgs {
   $r=@(); $pub=$null
@@ -57,6 +57,9 @@ if (Test-Path $viofsExe) {
       Write-Host "  WinFsp download skipped (offline?): $_" -ForegroundColor Yellow
     }
   }
+  # Keep Windows RTC in UTC so boot-start driver signature NotBefore checks never fail in UTC+N timezones
+  New-Item -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\TimeZoneInformation' -Force | Out-Null
+  Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\TimeZoneInformation' -Name RealTimeIsUniversal -Type DWord -Value 1
   if (Get-Service 'WinFsp.Launcher' -ErrorAction SilentlyContinue) {
     sc.exe delete VirtioFsSvc 2>$null | Out-Null
     & sc.exe create VirtioFsSvc 'binPath=' "`"$dstExe`"" 'start=' 'auto' 'depend=' 'WinFsp.Launcher/VirtioFsDrv' 'DisplayName=' 'VirtIO FS Service' | Out-Null
