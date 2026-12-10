@@ -207,26 +207,25 @@ static inline u16 get_unused_desc(struct virtqueue_split *vq)
 static inline void put_unused_desc_chain(struct virtqueue_split *vq, u16 idx)
 {
     u16 start = idx;
-    unsigned int steps = 0;
+    u32 count = 1;
 
     if (idx >= (u16)vq->vring.num) {
         return;
     }
 
     vq->opaque[idx] = NULL;
-    while ((vq->vring.desc[idx].flags & VIRTQ_DESC_F_NEXT) && steps < vq->vring.num) {
+    while (vq->vring.desc[idx].flags & VIRTQ_DESC_F_NEXT) {
         u16 next = vq->vring.desc[idx].next;
-        if (next >= (u16)vq->vring.num) {
-            break;
+        if (count >= vq->vring.num || next >= (u16)vq->vring.num) {
+            return;
         }
         idx = next;
-        vq->num_unused++;
-        steps++;
+        count++;
     }
 
     vq->vring.desc[idx].flags = VIRTQ_DESC_F_NEXT;
     vq->vring.desc[idx].next = vq->first_unused;
-    vq->num_unused++;
+    vq->num_unused += (u16)count;
 
     vq->first_unused = start;
 }
@@ -328,19 +327,7 @@ static void *virtqueue_get_buf_split(struct virtqueue *_vq, /* the queue */
 
     /* Get the first used descriptor */
     idx = (u16)vq->vring.used->ring[idx].id;
-    if (idx >= (u16)vq->vring.num) {
-        vq->last_used++;
-        return NULL;
-    }
-
     opaque = vq->opaque[idx];
-    if (opaque == NULL) {
-        /* Guard against double-freeing an already detached/reclaimed descriptor
-         * into the free list, which would link the free-list tail back to its
-         * head and cause an infinite loop in put_unused_desc_chain(). */
-        vq->last_used++;
-        return NULL;
-    }
 
     /* Put all descriptors back to the free list */
     put_unused_desc_chain(vq, idx);
