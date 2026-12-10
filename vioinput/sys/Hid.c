@@ -306,9 +306,8 @@ VOID EvtIoDeviceControl(WDFQUEUE Queue,
                     {
                         if (pContext->InputClasses[i]->GetInputReportFunc)
                         {
-                            NTSTATUS clsStatus = pContext->InputClasses[i]->GetInputReportFunc(
-                                pContext->InputClasses[i],
-                                pInputPkt);
+                            NTSTATUS clsStatus = pContext->InputClasses[i]->GetInputReportFunc(pContext->InputClasses[i],
+                                                                                               pInputPkt);
                             if (clsStatus == STATUS_NOT_IMPLEMENTED)
                             {
                                 continue;
@@ -646,34 +645,37 @@ VIOInputBuildReportDescriptor(PINPUT_DEVICE pContext)
         }
     }
 
-    // if we have any relative axes, we'll expose a mouse device
-    // if we have any absolute axes, we may expose a mouse as well
-    if (!InputCfgDataEmpty(&RelData) || !InputCfgDataEmpty(&AbsData))
+    if (!InputCfgDataHasBit(&PropData, INPUT_PROP_ACCELEROMETER))
     {
-        status = HIDMouseProbe(pContext, &ReportDescriptor, &RelData, &AbsData, &KeyData);
-        if (!NT_SUCCESS(status))
+        // if we have any relative axes, we'll expose a mouse device
+        // if we have any absolute axes, we may expose a mouse as well
+        if (!InputCfgDataEmpty(&RelData) || !InputCfgDataEmpty(&AbsData))
         {
-            goto Exit;
+            status = HIDMouseProbe(pContext, &ReportDescriptor, &RelData, &AbsData, &KeyData);
+            if (!NT_SUCCESS(status))
+            {
+                goto Exit;
+            }
         }
-    }
 
-    // if we have any absolute axes left, we may expose a joystick
-    if (!InputCfgDataEmpty(&AbsData))
-    {
-        status = HIDJoystickProbe(pContext, &ReportDescriptor, &AbsData, &KeyData);
-        if (!NT_SUCCESS(status))
+        // if we have any absolute axes left, we may expose a joystick
+        if (!InputCfgDataEmpty(&AbsData))
         {
-            goto Exit;
+            status = HIDJoystickProbe(pContext, &ReportDescriptor, &AbsData, &KeyData);
+            if (!NT_SUCCESS(status))
+            {
+                goto Exit;
+            }
         }
-    }
 
-    // if we have any absolute axes left, we'll expose a tablet device
-    if (!InputCfgDataEmpty(&AbsData))
-    {
-        status = HIDTabletProbe(pContext, &ReportDescriptor, &AbsData, &KeyData, &MscData);
-        if (!NT_SUCCESS(status))
+        // if we have any absolute axes left, we'll expose a tablet device
+        if (!InputCfgDataEmpty(&AbsData))
         {
-            goto Exit;
+            status = HIDTabletProbe(pContext, &ReportDescriptor, &AbsData, &KeyData, &MscData);
+            if (!NT_SUCCESS(status))
+            {
+                goto Exit;
+            }
         }
     }
 
